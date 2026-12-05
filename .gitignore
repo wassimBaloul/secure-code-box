@@ -10,6 +10,5 @@ data/
 *.log
 engines/**/*.ext4
 engines/**/vmlinux*
-apps/web/public/monaco/
 apps/web/next-env.d.ts
 *.tsbuildinfo

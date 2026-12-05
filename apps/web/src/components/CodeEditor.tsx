@@ -1,8 +1,19 @@
 "use client";
 
+// The editor is bundled with the application: nothing is fetched from a CDN.
+// Only the editor core and the Python grammar are included.
 import Editor, { loader } from "@monaco-editor/react";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
+import "monaco-editor/esm/vs/editor/edcore.main";
+import "monaco-editor/esm/vs/basic-languages/python/python.contribution";
 
-loader.config({ paths: { vs: "/monaco/vs" } });
+self.MonacoEnvironment = {
+  getWorker: () =>
+    new Worker(new URL("monaco-editor/esm/vs/editor/editor.worker.js", import.meta.url), {
+      type: "module",
+    }),
+};
+loader.config({ monaco });
 
 export default function CodeEditor(props: { value: string; onChange: (value: string) => void }) {
   return (
