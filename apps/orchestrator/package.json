@@ -1,0 +1,11 @@
+{
+  "name": "@securecodebox/orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --import tsx src/main.ts",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": { "@securecodebox/shared": "0.1.0", "tsx": "^4" }
+}

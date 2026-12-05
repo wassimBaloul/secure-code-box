@@ -12,8 +12,13 @@
   },
   "scripts": {
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "check-host": "bash scripts/check-host.sh"
+    "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "check-host": "bash scripts/check-host.sh",
+    "setup": "node scripts/setup.mjs",
+    "dev:web": "npm run dev -w apps/web",
+    "orchestrator": "npm start -w apps/orchestrator",
+    "build": "npm run build -w apps/web",
+    "start:web": "npm start -w apps/web"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

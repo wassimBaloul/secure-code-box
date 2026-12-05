@@ -87,6 +87,15 @@ const toExecution = (r: ExecutionRow): Execution => ({
 
 export type Severity = "info" | "warning" | "critical";
 
+export interface SecurityEvent {
+  id: number;
+  executionId: string;
+  eventType: string;
+  severity: Severity;
+  details: string;
+  createdAt: number;
+}
+
 /** Persistent store and job queue shared by the API and the orchestrator. */
 export class Store {
   private readonly db: Database.Database;
@@ -233,6 +242,27 @@ export class Store {
       )
       .all(Date.now()) as { id: string }[];
     return rows.map((r) => r.id);
+  }
+
+  countPending(ownerId: string): number {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM executions
+         WHERE owner_id = ? AND status IN ('queued','running')`,
+      )
+      .get(ownerId) as { n: number };
+    return row.n;
+  }
+
+  listSecurityEvents(ownerId: string, limit = 100): SecurityEvent[] {
+    return this.db
+      .prepare(
+        `SELECT s.id, s.execution_id AS executionId, s.event_type AS eventType,
+                s.severity, s.details, s.created_at AS createdAt
+         FROM security_events s JOIN executions e ON e.id = s.execution_id
+         WHERE e.owner_id = ? ORDER BY s.id DESC LIMIT ?`,
+      )
+      .all(ownerId, Math.min(Math.max(Math.trunc(limit), 1), 200)) as SecurityEvent[];
   }
 
   addSecurityEvent(
