@@ -2,7 +2,7 @@
 
 Plateforme d'exécution de code non fiable comparant un sandbox Linux et des MicroVM Firecracker.
 
-> Projet en cours : aucun moteur d'isolation n'est encore implémenté.
+> Projet en cours : l'interface, l'API et l'orchestrateur fonctionnent avec un **moteur factice** qui n'exécute aucun code. Les moteurs d'isolation arrivent en partie 4.
 
 ## Démarrage
 
@@ -10,19 +10,50 @@ Prérequis : Node.js 22 ou plus.
 
 ```bash
 npm install
+npm run setup          # crée .env avec une clé d'accès aléatoire
+npm run build
+npm run start:web      # terminal 1 : http://127.0.0.1:3000
+npm run orchestrator   # terminal 2
+```
+
+Connectez-vous avec la valeur de `SCB_API_KEY` du fichier `.env`. En développement, `npm run dev:web` remplace `build` et `start:web`.
+
+### Moteur factice
+
+Des commentaires dans le code simulent un comportement : `# mock:sleep=4000`, `# mock:fail`, `# mock:flood`.
+
+### Vérifications
+
+```bash
 npm test
 npm run typecheck
-npm run check-host   # KVM, cgroups v2, seccomp, outils
+npm run check-host     # KVM, cgroups v2, seccomp, outils
 ```
+
+## API
+
+Authentification : en-tête `Authorization: Bearer <SCB_API_KEY>` ou cookie de session.
+
+| Méthode | Route | Description |
+|---|---|---|
+| POST / DELETE | `/api/session` | Ouvrir / fermer une session |
+| GET | `/api/meta` | Profils et moteurs disponibles |
+| POST / GET | `/api/executions` | Soumettre / lister |
+| GET | `/api/executions/{id}` | Statut et code source |
+| GET | `/api/executions/{id}/results` | Résultats |
+| GET | `/api/executions/{id}/metrics` | Métriques |
+| POST | `/api/executions/{id}/cancel` | Annuler |
+| GET | `/api/security/events` | Événements de sécurité |
 
 ## Structure
 
 ```
-packages/shared/   types, profils, validation, base de données et file de tâches
-apps/              interface Web, API et orchestrateur (parties 2 et 3)
-engines/           configuration nsjail et Firecracker (partie 4)
-scripts/           outils
-docs/              documentation
+packages/shared/    types, profils, validation, base de données et file de tâches
+apps/web/           interface Next.js et API
+apps/orchestrator/  service qui traite la file et pilote les moteurs
+engines/            configuration nsjail et Firecracker (partie 4)
+scripts/            outils
+docs/               documentation
 ```
 
 ## Règles de sécurité
@@ -30,5 +61,7 @@ docs/              documentation
 - Le code soumis n'est jamais exécuté par l'API ni directement sur l'hôte.
 - Les limites de ressources sont définies côté serveur, dans des profils.
 - Toute lecture de résultat est filtrée par propriétaire.
+- La version 1 est mono-utilisateur (une clé d'accès) et écoute uniquement sur `127.0.0.1`.
+- Un seul orchestrateur par base de données.
 
 Voir [le plan de développement](docs/plan.md).
