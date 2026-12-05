@@ -21,7 +21,6 @@ const csp = [
 /** @type {import('next').NextConfig} */
 export default {
   transpilePackages: ["@securecodebox/shared"],
-  serverExternalPackages: ["better-sqlite3"],
   turbopack: { root },
   poweredByHeader: false,
   agentRules: false,

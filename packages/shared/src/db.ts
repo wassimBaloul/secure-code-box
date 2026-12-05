@@ -1,7 +1,7 @@
-import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { EngineResult, Execution } from "./types";
 import type { Submission } from "./validation";
 
@@ -98,15 +98,25 @@ export interface SecurityEvent {
 
 /** Persistent store and job queue shared by the API and the orchestrator. */
 export class Store {
-  private readonly db: Database.Database;
+  private readonly db: DatabaseSync;
 
   constructor(path: string) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-    this.db = new Database(path);
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("foreign_keys = ON");
-    this.db.pragma("busy_timeout = 5000");
+    this.db = new DatabaseSync(path);
+    this.db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     this.db.exec(SCHEMA);
+  }
+
+  private transaction<T>(work: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const value = work();
+      this.db.exec("COMMIT");
+      return value;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   /** The submission must already have passed submissionSchema. */
@@ -131,13 +141,13 @@ export class Store {
                      ORDER BY created_at, rowid LIMIT 1)
          RETURNING *`,
       )
-      .get(Date.now()) as ExecutionRow | undefined;
+      .get(Date.now()) as unknown as ExecutionRow | undefined;
     return row && toExecution(row);
   }
 
   /** Stores the result of a running job. Returns false if it is no longer running. */
   finish(id: string, result: EngineResult): boolean {
-    return this.db.transaction(() => {
+    return this.transaction(() => {
       const updated = this.db
         .prepare(
           `UPDATE executions SET status = ?, finished_at = ?
@@ -164,7 +174,7 @@ export class Store {
           result.truncated ? 1 : 0,
         );
       return true;
-    })();
+    });
   }
 
   /** A queued job is cancelled at once; a running one is flagged for the orchestrator. */
@@ -192,7 +202,7 @@ export class Store {
   get(id: string, ownerId: string): Execution | undefined {
     const row = this.db
       .prepare("SELECT * FROM executions WHERE id = ? AND owner_id = ?")
-      .get(id, ownerId) as ExecutionRow | undefined;
+      .get(id, ownerId) as unknown as ExecutionRow | undefined;
     return row && toExecution(row);
   }
 
@@ -202,7 +212,7 @@ export class Store {
         `SELECT * FROM executions WHERE owner_id = ?
          ORDER BY created_at DESC, rowid DESC LIMIT ?`,
       )
-      .all(ownerId, Math.min(Math.max(Math.trunc(limit), 1), 200)) as ExecutionRow[];
+      .all(ownerId, Math.min(Math.max(Math.trunc(limit), 1), 200)) as unknown as ExecutionRow[];
     return rows.map(toExecution);
   }
 
@@ -213,7 +223,7 @@ export class Store {
          JOIN executions e ON e.id = r.execution_id
          WHERE e.id = ? AND e.owner_id = ?`,
       )
-      .get(id, ownerId) as ResultRow | undefined;
+      .get(id, ownerId) as unknown as ResultRow | undefined;
     return (
       r && {
         status: r.status,
@@ -240,7 +250,7 @@ export class Store {
         `UPDATE executions SET status = 'failed', finished_at = ?
          WHERE status = 'running' RETURNING id`,
       )
-      .all(Date.now()) as { id: string }[];
+      .all(Date.now()) as unknown as { id: string }[];
     return rows.map((r) => r.id);
   }
 
@@ -255,14 +265,15 @@ export class Store {
   }
 
   listSecurityEvents(ownerId: string, limit = 100): SecurityEvent[] {
-    return this.db
+    const rows = this.db
       .prepare(
         `SELECT s.id, s.execution_id AS executionId, s.event_type AS eventType,
                 s.severity, s.details, s.created_at AS createdAt
          FROM security_events s JOIN executions e ON e.id = s.execution_id
          WHERE e.owner_id = ? ORDER BY s.id DESC LIMIT ?`,
       )
-      .all(ownerId, Math.min(Math.max(Math.trunc(limit), 1), 200)) as SecurityEvent[];
+      .all(ownerId, Math.min(Math.max(Math.trunc(limit), 1), 200)) as unknown as SecurityEvent[];
+    return rows.map((row) => ({ ...row }));
   }
 
   addSecurityEvent(

@@ -6,7 +6,7 @@ Plateforme d'exécution de code non fiable comparant un sandbox Linux et des Mic
 
 ## Démarrage
 
-Prérequis : Node.js 22 ou plus.
+Prérequis : Node.js 22.13 ou plus (SQLite intégré, aucune compilation native).
 
 ```bash
 npm install
