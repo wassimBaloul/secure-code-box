@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getProfile } from "@securecodebox/shared";
-import { buildArgs, parseLog } from "../src/sandbox-engine";
+import { buildArgs, findBlockedAncestor, parseLog } from "../src/sandbox-engine";
 
 const profile = getProfile("python-restricted")!;
 const paths = { sourceDir: "/w/id", logFile: "/w/id.log" };
@@ -30,4 +30,17 @@ test("nsjail log parsing", () => {
   });
   assert.equal(parseLog("pid=5 terminated with signal: SIGSYS (31)").signal, "SIGSYS");
   assert.equal(parseLog("run time >= time limit (5 >= 5) killing it").limitReached, true);
+});
+
+test("a work directory under a private folder is refused", () => {
+  const modes: Record<string, { uid: number; mode: number }> = {
+    "/": { uid: 0, mode: 0o755 },
+    "/home": { uid: 0, mode: 0o755 },
+    "/home/wassim": { uid: 1000, mode: 0o750 },
+    "/var": { uid: 0, mode: 0o755 },
+    "/var/tmp": { uid: 0, mode: 0o1777 },
+  };
+  const stat = (p: string) => modes[p];
+  assert.equal(findBlockedAncestor("/home/wassim/app/data/work", stat), "/home/wassim");
+  assert.equal(findBlockedAncestor("/var/tmp/securecodebox", stat), undefined);
 });

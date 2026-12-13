@@ -6,7 +6,7 @@ import { Store, loadConfig } from "@securecodebox/shared";
 import { MockEngine } from "./mock-engine";
 import { MicroVmEngine } from "./microvm-engine";
 import { processNext, recover, type Engines } from "./runner";
-import { SandboxEngine } from "./sandbox-engine";
+import { SandboxEngine, findBlockedAncestor } from "./sandbox-engine";
 
 // One orchestrator per database: recovery assumes no other instance is running.
 const config = loadConfig();
@@ -28,6 +28,14 @@ if (config.engines.includes("mock")) engines.mock = new MockEngine();
 if (config.engines.includes("sandbox")) {
   if (process.getuid?.() !== 0) {
     console.error('Engine "sandbox" requires root: sudo env "PATH=$PATH" npm run orchestrator');
+    process.exit(1);
+  }
+  const blocked = findBlockedAncestor(config.workDir);
+  if (blocked) {
+    console.error(
+      `SCB_WORK_DIR (${config.workDir}) is inside ${blocked}, which the jail cannot cross.\n` +
+        "Use a folder such as /var/tmp/securecodebox (or remove SCB_WORK_DIR from .env).",
+    );
     process.exit(1);
   }
   engines.sandbox = new SandboxEngine({

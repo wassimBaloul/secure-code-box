@@ -47,6 +47,8 @@ sudo env "PATH=$PATH" npm run orchestrator
 sudo env "PATH=$PATH" SCB_TEST_NSJAIL=$(which nsjail) npm run test:integration -w apps/orchestrator
 ```
 
+Le dossier de travail (`SCB_WORK_DIR`, par défaut `/var/tmp/securecodebox`) ne doit pas se trouver dans un dossier privé comme `/home`.
+
 Protections : espaces de noms (utilisateur, PID, réseau vide, montages, IPC), système de fichiers en lecture seule, `/tmp` limité, politique seccomp, limites cgroups (mémoire, processus, CPU), temps et sortie bornés.
 
 ## Moteur MicroVM (Firecracker)

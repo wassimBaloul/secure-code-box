@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { lstatSync, type Stats } from "node:fs";
 import { chmod, lstat, mkdir, readFile, readlink, realpath, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   BoundedOutput,
   type EngineResult,
@@ -25,6 +26,28 @@ export interface SandboxOptions {
 const JAIL_ID = 65534;
 const ID_PATTERN = /^[0-9a-f-]{36}$/;
 const SYSTEM_DIRS = ["/usr", "/lib", "/lib64", "/bin", "/sbin"];
+
+/**
+ * Inside the jail, root is mapped to an unprivileged user. A directory owned by another
+ * user and closed to "others" (such as a home folder, mode 750) cannot be crossed, so
+ * the working directory must not live under one. Returns the first such ancestor.
+ */
+export function findBlockedAncestor(
+  path: string,
+  stat: (p: string) => Pick<Stats, "uid" | "mode"> | undefined = (p) => {
+    try {
+      return lstatSync(p);
+    } catch {
+      return undefined;
+    }
+  },
+): string | undefined {
+  for (let dir = dirname(path); ; dir = dirname(dir)) {
+    const info = stat(dir);
+    if (info && info.uid !== 0 && (info.mode & 0o001) === 0) return dir;
+    if (dirname(dir) === dir) return undefined;
+  }
+}
 
 /** Read-only view of the system. Symbolic links, such as /lib -> usr/lib, are recreated. */
 export async function systemMounts(): Promise<string[]> {
@@ -169,6 +192,11 @@ export class SandboxEngine implements ExecutionEngine {
     const durationMs = Date.now() - started;
     const log = await readFile(paths.logFile, "utf8").catch(() => "");
     const outcome = parseLog(log);
+    const startupErrors = log.split("\n").filter((l) => /^\[(E|F)\]/.test(l));
+    if (startupErrors.length > 0 && outcome.signal === null && outcome.exitCode !== 0) {
+      // Host details stay in the orchestrator log, never in the user-visible result.
+      console.error(`nsjail problem on ${job.id}:\n${startupErrors.join("\n")}`);
+    }
     const truncated = stdout.truncated || stderr.truncated;
     const notes: string[] = [];
     let status: FinalStatus;
@@ -191,6 +219,7 @@ export class SandboxEngine implements ExecutionEngine {
     } else {
       status = "failed";
       if (outcome.signal) notes.push(`Terminated by ${outcome.signal}`);
+      else if (startupErrors.length > 0) notes.push("The sandbox could not run the program (see the orchestrator log)");
     }
 
     return {

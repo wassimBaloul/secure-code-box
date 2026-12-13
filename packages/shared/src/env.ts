@@ -45,7 +45,7 @@ export function loadConfig(): Config {
       .split(",")
       .map((e) => e.trim())
       .filter((e): e is EngineName => (ENGINES as readonly string[]).includes(e)),
-    workDir: resolve(root, process.env.SCB_WORK_DIR || "data/work"),
+    workDir: resolve(root, process.env.SCB_WORK_DIR || "/var/tmp/securecodebox"),
     nsjailPath: process.env.SCB_NSJAIL_PATH || "nsjail",
     pythonPath: process.env.SCB_PYTHON_PATH || "/usr/bin/python3",
     firecrackerDir: resolve(root, process.env.SCB_FC_DIR || "data/firecracker"),
