@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "start": "node --import tsx src/main.ts",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --test test/runner.test.ts test/sandbox.unit.test.ts",
+    "test:integration": "node --import tsx --test test/sandbox.integration.test.ts"
   },
-  "dependencies": { "@securecodebox/shared": "0.1.0", "tsx": "^4" }
+  "dependencies": {
+    "@securecodebox/shared": "0.1.0",
+    "tsx": "^4"
+  }
 }

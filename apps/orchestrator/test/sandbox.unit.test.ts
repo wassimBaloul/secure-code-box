@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { getProfile } from "@securecodebox/shared";
+import { buildArgs, parseLog } from "../src/sandbox-engine";
+
+const profile = getProfile("python-restricted")!;
+const paths = { sourceDir: "/w/id", logFile: "/w/id.log" };
+const options = { nsjailPath: "nsjail", workRoot: "/w", seccompPolicy: "/p", cgroups: true };
+
+test("limits come from the profile and the network is not enabled", () => {
+  const args = buildArgs(profile, options, paths, ["-R", "/usr"]);
+  const at = (flag: string) => args[args.indexOf(flag) + 1];
+  assert.equal(at("--cgroup_mem_max"), String(128 * 1024 * 1024));
+  assert.equal(at("--cgroup_pids_max"), "32");
+  assert.equal(at("--time_limit"), "5");
+  assert.equal(at("--user"), "65534");
+  assert.equal(args.includes("--disable_clone_newnet"), false);
+  assert.equal(args.at(-1), "/work/main.py");
+});
+
+test("cgroup flags are absent only when explicitly disabled", () => {
+  assert.equal(buildArgs(profile, { ...options, cgroups: false }, paths, []).includes("--use_cgroupv2"), false);
+});
+
+test("nsjail log parsing", () => {
+  assert.deepEqual(parseLog("pid=5 ([STANDALONE MODE]) exited with status: 3"), {
+    exitCode: 3,
+    signal: null,
+    limitReached: false,
+  });
+  assert.equal(parseLog("pid=5 terminated with signal: SIGSYS (31)").signal, "SIGSYS");
+  assert.equal(parseLog("run time >= time limit (5 >= 5) killing it").limitReached, true);
+});

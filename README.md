@@ -30,6 +30,25 @@ npm run typecheck
 npm run check-host     # KVM, cgroups v2, seccomp, outils
 ```
 
+## Moteur sandbox Linux (nsjail)
+
+Il exige Linux, cgroups v2, nsjail et les droits root pour l'orchestrateur (le serveur Web reste sans privilèges). À faire dans une machine virtuelle.
+
+```bash
+# .env
+SCB_ENGINES=mock,sandbox
+
+# terminal 1 : serveur Web (utilisateur normal)
+npm run start:web
+# terminal 2 : orchestrateur en root
+sudo env "PATH=$PATH" npm run orchestrator
+
+# tests d'isolation réels (10 cas)
+sudo env "PATH=$PATH" SCB_TEST_NSJAIL=$(which nsjail) npm run test:integration -w apps/orchestrator
+```
+
+Protections : espaces de noms (utilisateur, PID, réseau vide, montages, IPC), système de fichiers en lecture seule, `/tmp` limité, politique seccomp, limites cgroups (mémoire, processus, CPU), temps et sortie bornés.
+
 ## API
 
 Authentification : en-tête `Authorization: Bearer <SCB_API_KEY>` ou cookie de session.

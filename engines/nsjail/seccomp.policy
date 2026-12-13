@@ -1,0 +1,19 @@
+// Kafel policy used by nsjail. Deny list: everything is allowed except system
+// calls that a Python program never needs and that help to escape or attack
+// the kernel. A forbidden call kills the process with SIGSYS.
+POLICY scb {
+  KILL {
+    ptrace, process_vm_readv, process_vm_writev,
+    mount, umount, pivot_root, chroot,
+    open_by_handle_at, name_to_handle_at,
+    unshare, setns,
+    bpf, perf_event_open, userfaultfd,
+    kexec_load, kexec_file_load, reboot,
+    init_module, finit_module, delete_module,
+    swapon, swapoff, acct, quotactl,
+    settimeofday, clock_settime, clock_adjtime, adjtimex,
+    add_key, request_key, keyctl,
+    iopl, ioperm, lookup_dcookie
+  }
+}
+USE scb DEFAULT ALLOW

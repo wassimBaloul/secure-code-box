@@ -5,12 +5,12 @@ import { MIN_KEY_LENGTH, isAuthenticated, isSameOrigin } from "./auth";
 export const OWNER = "local";
 export const MAX_BODY_BYTES = 512 * 1024;
 
-let cached: { store: Store; apiKey: string | undefined } | undefined;
+let cached: { store: Store; apiKey: string | undefined; engines: string[] } | undefined;
 
 export function context() {
   if (!cached) {
-    const { dbPath, apiKey } = loadConfig();
-    cached = { store: new Store(dbPath), apiKey };
+    const { dbPath, apiKey, engines } = loadConfig();
+    cached = { store: new Store(dbPath), apiKey, engines };
   }
   return cached;
 }

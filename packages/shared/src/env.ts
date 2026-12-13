@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { ENGINES, type EngineName } from "./types";
 
 function findRoot(from: string): string {
   let dir = from;
@@ -17,7 +18,18 @@ function findRoot(from: string): string {
  * orchestrator share one configuration and one database. Variables already
  * set in the environment take precedence.
  */
-export function loadConfig(): { dbPath: string; apiKey: string | undefined } {
+export interface Config {
+  dbPath: string;
+  apiKey: string | undefined;
+  engines: EngineName[];
+  workDir: string;
+  nsjailPath: string;
+  pythonPath: string;
+  /** Set SCB_NSJAIL_CGROUPS=0 only for development on a host without cgroups v2. */
+  cgroups: boolean;
+}
+
+export function loadConfig(): Config {
   const root = findRoot(process.cwd());
   const envFile = join(root, ".env");
   if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -27,5 +39,13 @@ export function loadConfig(): { dbPath: string; apiKey: string | undefined } {
         ? ":memory:"
         : resolve(root, process.env.SCB_DB_PATH || "data/securecodebox.db"),
     apiKey: process.env.SCB_API_KEY || undefined,
+    engines: (process.env.SCB_ENGINES || "mock")
+      .split(",")
+      .map((e) => e.trim())
+      .filter((e): e is EngineName => (ENGINES as readonly string[]).includes(e)),
+    workDir: resolve(root, process.env.SCB_WORK_DIR || "data/work"),
+    nsjailPath: process.env.SCB_NSJAIL_PATH || "nsjail",
+    pythonPath: process.env.SCB_PYTHON_PATH || "/usr/bin/python3",
+    cgroups: process.env.SCB_NSJAIL_CGROUPS !== "0",
   };
 }

@@ -9,7 +9,7 @@ import {
 
 /**
  * Fake engine used to build and test the whole flow. It NEVER runs the
- * submitted code. Comments in the source select the simulated behaviour:
+ * submitted code. Comments at the start of a line select the simulated behaviour:
  *   # mock:sleep=<ms>    # mock:fail    # mock:flood
  */
 export class MockEngine implements ExecutionEngine {
@@ -17,14 +17,14 @@ export class MockEngine implements ExecutionEngine {
 
   async execute(job: Execution, profile: Profile, signal: AbortSignal): Promise<EngineResult> {
     const started = Date.now();
-    const delay = Number(/# mock:sleep=(\d{1,7})/.exec(job.sourceCode)?.[1] ?? 300);
+    const delay = Number(/^# mock:sleep=(\d{1,7})/m.exec(job.sourceCode)?.[1] ?? 300);
     await sleep(delay, undefined, { signal });
 
     const out = new BoundedOutput(profile.maxOutputBytes);
-    const failed = job.sourceCode.includes("# mock:fail");
+    const failed = /^# mock:fail/m.test(job.sourceCode);
     out.push(Buffer.from("[mock] Aucun code n'a été exécuté.\n"));
     out.push(Buffer.from(`[mock] ${Buffer.byteLength(job.sourceCode)} octets reçus.\n`));
-    if (job.sourceCode.includes("# mock:flood")) {
+    if (/^# mock:flood/m.test(job.sourceCode)) {
       out.push(Buffer.alloc(profile.maxOutputBytes * 2, "x"));
     }
 

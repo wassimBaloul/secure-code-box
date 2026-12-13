@@ -37,7 +37,7 @@ export function logout(request: Request): Response {
 }
 
 export function meta(request: Request): Response {
-  return guard(request) ?? json({ profiles: listProfiles(), engines: ["mock"] });
+  return guard(request) ?? json({ profiles: listProfiles(), engines: context().engines });
 }
 
 export async function submit(request: Request): Promise<Response> {
@@ -55,7 +55,8 @@ export async function submit(request: Request): Promise<Response> {
       400,
     );
   }
-  const { store } = context();
+  const { store, engines } = context();
+  if (!engines.includes(parsed.data.engine)) return error(400, "This engine is not enabled");
   if (store.countPending(OWNER) >= MAX_PENDING) return error(429, "Too many pending executions");
   const job = store.enqueue(OWNER, parsed.data);
   return json(summary(job), 202);
