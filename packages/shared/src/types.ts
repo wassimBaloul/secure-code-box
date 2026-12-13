@@ -55,6 +55,8 @@ export interface EngineResult {
 /** Common contract implemented by every isolation engine. */
 export interface ExecutionEngine {
   readonly name: EngineName;
+  /** Time that is not part of the profile time-out, for example the boot of a virtual machine. */
+  readonly extraTimeMs?: number;
   execute(job: Execution, profile: Profile, signal: AbortSignal): Promise<EngineResult>;
   /** Must be idempotent: it is called after success, failure, timeout and cancellation. */
   destroy(executionId: string): Promise<void>;

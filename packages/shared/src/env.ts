@@ -25,6 +25,8 @@ export interface Config {
   workDir: string;
   nsjailPath: string;
   pythonPath: string;
+  /** Directory holding firecracker, vmlinux and rootfs.ext4 (see engines/firecracker/setup.sh). */
+  firecrackerDir: string;
   /** Set SCB_NSJAIL_CGROUPS=0 only for development on a host without cgroups v2. */
   cgroups: boolean;
 }
@@ -46,6 +48,7 @@ export function loadConfig(): Config {
     workDir: resolve(root, process.env.SCB_WORK_DIR || "data/work"),
     nsjailPath: process.env.SCB_NSJAIL_PATH || "nsjail",
     pythonPath: process.env.SCB_PYTHON_PATH || "/usr/bin/python3",
+    firecrackerDir: resolve(root, process.env.SCB_FC_DIR || "data/firecracker"),
     cgroups: process.env.SCB_NSJAIL_CGROUPS !== "0",
   };
 }

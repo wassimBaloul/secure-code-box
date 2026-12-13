@@ -1,8 +1,10 @@
 import { chownSync, existsSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Store, loadConfig } from "@securecodebox/shared";
 import { MockEngine } from "./mock-engine";
+import { MicroVmEngine } from "./microvm-engine";
 import { processNext, recover, type Engines } from "./runner";
 import { SandboxEngine } from "./sandbox-engine";
 
@@ -36,6 +38,23 @@ if (config.engines.includes("sandbox")) {
     cgroups: config.cgroups,
   });
   if (!config.cgroups) console.warn("WARNING: cgroup limits are disabled (development only).");
+}
+
+if (config.engines.includes("microvm")) {
+  const paths = {
+    firecrackerPath: join(config.firecrackerDir, "firecracker"),
+    kernelPath: join(config.firecrackerDir, "vmlinux"),
+    rootfsPath: join(config.firecrackerDir, "rootfs.ext4"),
+  };
+  const missing = Object.values(paths).filter((p) => !existsSync(p));
+  if (missing.length > 0 || process.getuid?.() !== 0) {
+    console.error(
+      `Engine "microvm" needs root and these files: ${missing.join(", ") || "(all present)"}.\n` +
+        "Prepare them with: bash engines/firecracker/setup.sh",
+    );
+    process.exit(1);
+  }
+  engines.microvm = new MicroVmEngine({ ...paths, workRoot: join(config.workDir, "microvm") });
 }
 
 const shutdown = new AbortController();

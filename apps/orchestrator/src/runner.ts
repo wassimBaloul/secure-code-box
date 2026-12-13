@@ -46,7 +46,10 @@ async function runJob(
   const controller = new AbortController();
   const abort = (cause: AbortCause) => controller.abort(cause);
   const started = Date.now();
-  const watchdog = setTimeout(() => abort("timeout"), profile.timeoutMs + graceMs);
+  const watchdog = setTimeout(
+    () => abort("timeout"),
+    profile.timeoutMs + graceMs + (engine.extraTimeMs ?? 0),
+  );
   const poll = setInterval(() => {
     if (store.isCancelRequested(job.id)) abort("cancelled");
   }, pollMs);
