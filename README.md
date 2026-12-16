@@ -66,6 +66,18 @@ sudo env "PATH=$PATH" SCB_TEST_FC_DIR=$PWD/data/firecracker npm run test:integra
 
 Mémoire d'une VM : limite du profil + 64 Mo pour le noyau et l'agent. Le Jailer n'est pas encore utilisé.
 
+## Tests de sécurité communs (22 cas)
+
+Les mêmes programmes hostiles sont exécutés sur chaque moteur (ressources, réseau, système de fichiers, privilèges, confidentialité, persistance, robustesse) et un rapport est écrit dans `docs/results/securite.md`.
+
+```bash
+sudo apt install time                   # mesure CPU et mémoire du sandbox
+bash engines/firecracker/setup.sh       # image invitée : même Python dans les deux moteurs
+sudo env "PATH=$PATH" SCB_ENGINES=sandbox,microvm npm run security -w apps/orchestrator
+```
+
+Chaque cas est défini dans `apps/orchestrator/security/cases.ts` (identifiant, catégorie, attendu, code Python et vérification).
+
 ## API
 
 Authentification : en-tête `Authorization: Bearer <SCB_API_KEY>` ou cookie de session.

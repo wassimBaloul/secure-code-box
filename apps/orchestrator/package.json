@@ -7,7 +7,8 @@
     "start": "node --import tsx src/main.ts",
     "test": "node --import tsx --test test/runner.test.ts test/sandbox.unit.test.ts test/microvm.unit.test.ts",
     "test:integration": "node --import tsx --test test/sandbox.integration.test.ts",
-    "test:integration:vm": "node --import tsx --test test/microvm.integration.test.ts"
+    "test:integration:vm": "node --import tsx --test test/microvm.integration.test.ts",
+    "security": "node --import tsx security/run.ts"
   },
   "dependencies": {
     "@securecodebox/shared": "0.1.0",

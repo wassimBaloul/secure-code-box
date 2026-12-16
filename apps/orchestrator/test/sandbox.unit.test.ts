@@ -44,3 +44,21 @@ test("a work directory under a private folder is refused", () => {
   assert.equal(findBlockedAncestor("/home/wassim/app/data/work", stat), "/home/wassim");
   assert.equal(findBlockedAncestor("/var/tmp/securecodebox", stat), undefined);
 });
+
+import { parseUsage } from "../src/sandbox-engine";
+
+test("GNU time report parsing", () => {
+  assert.deepEqual(parseUsage("Command exited with non-zero status 1\n0.02 0.01 9120\n"), {
+    cpuMs: 30,
+    peakMemoryKb: 9120,
+  });
+  assert.equal(parseUsage(""), undefined);
+  assert.equal(parseUsage("garbage"), undefined);
+});
+
+test("with a guest image, the jail root is that image and Python comes from it", () => {
+  const args = buildArgs(profile, { ...options, chrootDir: "/var/lib/securecodebox/rootfs" }, paths, ["-R", "/usr"]);
+  assert.equal(args[args.indexOf("--chroot") + 1], "/var/lib/securecodebox/rootfs");
+  assert.equal(args.includes("/usr"), false);
+  assert.equal(args.at(-4), "/usr/local/bin/python3");
+});

@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { lstatSync, type Stats } from "node:fs";
+import { existsSync, lstatSync, type Stats } from "node:fs";
 import { chmod, lstat, mkdir, readFile, readlink, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
@@ -18,6 +18,13 @@ export interface SandboxOptions {
   seccompPolicy: string;
   /** Python interpreter inside the jail (a path of the host, mounted read-only). */
   pythonPath?: string;
+  /**
+   * Directory used as the root of the jail (the same image as the MicroVM, so both engines run
+   * the same Python). When absent, the read-only view of the host system is used instead.
+   */
+  chrootDir?: string;
+  /** GNU time: measures the CPU time and the peak memory of the program. Optional. */
+  timePath?: string;
   /** Enforce memory, process and CPU limits with cgroups v2. Always true in production. */
   cgroups: boolean;
 }
@@ -82,7 +89,7 @@ export function buildArgs(
     "--disable_proc",
     "--cwd", "/tmp",
     // The network namespace is new and empty: nsjail does not disable it.
-    ...mounts,
+    ...(options.chrootDir ? ["--chroot", options.chrootDir] : mounts),
     "-R", `${paths.sourceDir}:/work`,
     "-R", "/dev/null",
     "-R", "/dev/urandom",
@@ -102,7 +109,7 @@ export function buildArgs(
       "--cgroup_cpu_ms_per_sec", String(profile.cpus * 1000),
     );
   }
-  args.push("--", options.pythonPath ?? "/usr/bin/python3", "-I", "-B", "/work/main.py");
+  args.push("--", options.pythonPath ?? (options.chrootDir ? "/usr/local/bin/python3" : "/usr/bin/python3"), "-I", "-B", "/work/main.py");
   return args;
 }
 
@@ -123,6 +130,17 @@ export function parseLog(log: string): Outcome {
   };
 }
 
+/** Last line of the GNU time report: "<user s> <system s> <peak KB>". */
+export function parseUsage(report: string): { cpuMs: number; peakMemoryKb: number } | undefined {
+  const last = report.trim().split("\n").at(-1) ?? "";
+  const match = /^(\d+(?:\.\d+)?) (\d+(?:\.\d+)?) (\d+)$/.exec(last);
+  if (!match) return undefined;
+  return {
+    cpuMs: Math.round((Number(match[1]) + Number(match[2])) * 1000),
+    peakMemoryKb: Number(match[3]),
+  };
+}
+
 export class SandboxEngine implements ExecutionEngine {
   readonly name = "sandbox" as const;
   private readonly running = new Map<string, ChildProcess>();
@@ -136,6 +154,7 @@ export class SandboxEngine implements ExecutionEngine {
     return {
       sourceDir: join(this.options.workRoot, id),
       logFile: join(this.options.workRoot, `${id}.log`),
+      metricsFile: join(this.options.workRoot, `${id}.time`),
     };
   }
 
@@ -152,19 +171,32 @@ export class SandboxEngine implements ExecutionEngine {
 
   async execute(job: Execution, profile: Profile, signal: AbortSignal): Promise<EngineResult> {
     const paths = this.paths(job.id);
-    this.mounts ??= await systemMounts();
-    // /etc is not visible in the jail, so symbolic links such as /etc/alternatives are resolved here.
-    this.python ??= await realpath(this.options.pythonPath ?? "/usr/bin/python3");
+    if (!this.options.chrootDir) {
+      this.mounts ??= await systemMounts();
+      // /etc is not visible in the jail, so symbolic links such as /etc/alternatives are resolved here.
+      this.python ??= await realpath(this.options.pythonPath ?? "/usr/bin/python3");
+    }
     await mkdir(paths.sourceDir, { recursive: true, mode: 0o755 });
     await chmod(paths.sourceDir, 0o755);
     await writeFile(join(paths.sourceDir, "main.py"), job.sourceCode, { mode: 0o644 });
 
-    const args = buildArgs(profile, { ...this.options, pythonPath: this.python }, paths, this.mounts);
+    const jailArgs = buildArgs(
+      profile,
+      { ...this.options, pythonPath: this.python ?? this.options.pythonPath },
+      paths,
+      this.mounts ?? [],
+    );
+    const measure = Boolean(this.options.timePath && existsSync(this.options.timePath));
+    // GNU time runs nsjail and reports the CPU time and peak memory of what nsjail waited for.
+    const command = measure ? this.options.timePath! : this.options.nsjailPath;
+    const args = measure
+      ? ["-o", paths.metricsFile, "-f", "%U %S %M", this.options.nsjailPath, ...jailArgs]
+      : jailArgs;
     const stdout = new BoundedOutput(profile.maxOutputBytes);
     const stderr = new BoundedOutput(profile.maxOutputBytes);
     const started = Date.now();
     // detached: nsjail leads its own process group, so the whole group can be killed.
-    const child = spawn(this.options.nsjailPath, args, {
+    const child = spawn(command, args, {
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -192,6 +224,7 @@ export class SandboxEngine implements ExecutionEngine {
     const durationMs = Date.now() - started;
     const log = await readFile(paths.logFile, "utf8").catch(() => "");
     const outcome = parseLog(log);
+    const usage = measure ? parseUsage(await readFile(paths.metricsFile, "utf8").catch(() => "")) : undefined;
     const startupErrors = log.split("\n").filter((l) => /^\[(E|F)\]/.test(l));
     if (startupErrors.length > 0 && outcome.signal === null && outcome.exitCode !== 0) {
       // Host details stay in the orchestrator log, never in the user-visible result.
@@ -229,8 +262,8 @@ export class SandboxEngine implements ExecutionEngine {
       exitCode: outcome.exitCode,
       durationMs,
       startupMs: null,
-      cpuMs: null,
-      peakMemoryKb: null,
+      cpuMs: usage?.cpuMs ?? null,
+      peakMemoryKb: usage?.peakMemoryKb ?? null,
       truncated,
     };
   }
@@ -242,5 +275,6 @@ export class SandboxEngine implements ExecutionEngine {
     this.kill(executionId);
     await rm(paths.sourceDir, { recursive: true, force: true });
     await rm(paths.logFile, { force: true });
+    await rm(paths.metricsFile, { force: true });
   }
 }

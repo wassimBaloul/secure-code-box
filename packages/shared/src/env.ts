@@ -27,6 +27,9 @@ export interface Config {
   pythonPath: string;
   /** Directory holding firecracker, vmlinux and rootfs.ext4 (see engines/firecracker/setup.sh). */
   firecrackerDir: string;
+  /** Root of the jail, extracted from the guest image by setup.sh (same Python as the MicroVM). */
+  sandboxRootfs: string;
+  timePath: string;
   /** Set SCB_NSJAIL_CGROUPS=0 only for development on a host without cgroups v2. */
   cgroups: boolean;
 }
@@ -48,6 +51,8 @@ export function loadConfig(): Config {
     workDir: resolve(root, process.env.SCB_WORK_DIR || "/var/tmp/securecodebox"),
     nsjailPath: process.env.SCB_NSJAIL_PATH || "nsjail",
     pythonPath: process.env.SCB_PYTHON_PATH || "/usr/bin/python3",
+    sandboxRootfs: resolve(root, process.env.SCB_SANDBOX_ROOTFS || "/var/lib/securecodebox/rootfs"),
+    timePath: process.env.SCB_TIME_PATH || "/usr/bin/time",
     firecrackerDir: resolve(root, process.env.SCB_FC_DIR || "data/firecracker"),
     cgroups: process.env.SCB_NSJAIL_CGROUPS !== "0",
   };
