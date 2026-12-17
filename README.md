@@ -37,16 +37,16 @@ SecureCodeBox is a platform that receives Python code written by a user, runs it
 | **3. Web interface** | Login, code editor, engine choice, results, history, events | Done |
 | **4.1 Linux sandbox engine (nsjail)** | Namespaces, seccomp, cgroups v2, read-only filesystem | Done, **11 real tests validated** on a VM |
 | **4.2 MicroVM engine (Firecracker)** | Network-less MicroVM, guest agent, result over the serial console | Done, **9 real tests validated** on a VM |
-| **4.3 Comparable engines** | Same Python in both engines, sandbox CPU/memory metrics, **22 shared security tests** with a report | Code written, **awaiting validation** on the VM (branch `part-4-compare`) |
+| **4.3 Comparable engines** | Same Python in both engines, sandbox CPU/memory metrics, **22 shared security tests** with a report | Done, **22/22 security tests pass on both engines** (Fedora, bare metal) |
 | 4.4 Jailer | Hardening of the Firecracker process | To do |
 | 4.5 Benchmark | 30 runs per case, startup, CPU, memory, charts | To do |
 | 4.6 Report | Specification v1.1, threat model, test matrix, limitations | To do |
 
 Details of what remains are in [section 12](#12-what-remains).
 
-**Branches:** `main` holds steps 1 to 4.2. `part-4-compare` holds step 4.3 and this README, and is merged into `main` once validated on the VM.
+**Branches:** `main` holds everything up to step 4.3.
 
-**Measured so far** (Ubuntu VM inside a VM, so nested virtualization):
+**Measured so far** (startup figures below are from the Ubuntu VM with nested virtualization; on bare-metal Fedora MicroVM startup is about 1.1 s):
 
 | Measure | nsjail sandbox | Firecracker MicroVM |
 |---|---|---|

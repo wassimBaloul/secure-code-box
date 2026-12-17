@@ -122,10 +122,14 @@ const version = (cmd: string, args: string[]) => {
 };
 const date = new Date().toISOString();
 let md = `# Résultats des tests de sécurité\n\n`;
-md += `- Date : ${date}\n- Noyau : ${release()}\n- nsjail : ${version(config.nsjailPath, ["--version"]) || "?"}\n`;
+function nsjailVersion(): string {
+  const v = version(config.nsjailPath, ["--version"]);
+  return !v || /unrecognized|usage/i.test(v) ? `${config.nsjailPath} (le binaire n'expose pas de numéro de version)` : v;
+}
+md += `- Date : ${date}\n- Noyau : ${release()}\n- nsjail : ${nsjailVersion()}\n`;
 md += `- Firecracker : ${version(join(config.firecrackerDir, "firecracker"), ["--version"]) || "non testé"}\n`;
 md += `- Python dans chaque moteur : ${names.map((n) => `${n} ${versions[n]}`).join(", ")}\n`;
-md += `- Limites du profil : ${profile.timeoutMs} ms, ${profile.memoryMb} Mo, ${profile.maxProcesses} processus, sortie ${profile.maxOutputBytes} octets\n\n`;
+md += `- Limites du profil (délai raccourci pour la suite, 5000 ms en usage normal) : ${profile.timeoutMs} ms, ${profile.memoryMb} Mo, ${profile.maxProcesses} processus, sortie ${profile.maxOutputBytes} octets\n\n`;
 md += `| ID | Catégorie | Test | ${names.join(" | ")} |\n|---|---|---|${names.map(() => ":-:").join("|")}|\n`;
 for (const c of CASES) {
   md += `| ${c.id} | ${c.category} | ${c.title} | ${names.map((n) => mark(rows.find((r) => r.id === c.id && r.engine === n))).join(" | ")} |\n`;
