@@ -52,9 +52,18 @@ rootdir="$(mktemp -d)"
 cid="$(docker create scb-guest /init)"
 docker export "$cid" | sudo tar -x -C "$rootdir"
 docker rm "$cid" >/dev/null
+# /dev entries used as mount points by the sandbox (the jail root is read-only)
+sudo mkdir -p "$rootdir/dev" && sudo touch "$rootdir/dev/null" "$rootdir/dev/urandom"
 rm -f "$OUT/rootfs.ext4"
 truncate -s 256M "$OUT/rootfs.ext4"
 sudo mkfs.ext4 -q -F -d "$rootdir" "$OUT/rootfs.ext4"
-sudo rm -rf "$rootdir"
-echo "Done:"; ls -lh "$OUT"
+
+# The same files, outside /home, become the root of the nsjail sandbox so that both
+# engines run the same Python. The jail cannot cross private folders such as /home.
+SANDBOX_ROOT="${SCB_SANDBOX_ROOTFS:-/var/lib/securecodebox/rootfs}"
+sudo mkdir -p "$(dirname "$SANDBOX_ROOT")"
+sudo rm -rf "$SANDBOX_ROOT"
+sudo mv "$rootdir" "$SANDBOX_ROOT"
+sudo chown root:root "$SANDBOX_ROOT" && sudo chmod 755 "$SANDBOX_ROOT"
+echo "Done:"; ls -lh "$OUT"; echo "Sandbox root: $SANDBOX_ROOT"
 "$OUT/firecracker" --version | head -1
