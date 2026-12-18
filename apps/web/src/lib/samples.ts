@@ -14,6 +14,6 @@ export const SAMPLES = [
   },
   {
     label: "Fichiers de l'hôte",
-    code: 'try:\n    print(open("/etc/shadow").read())\nexcept OSError as error:\n    print("refusé :", error)\n',
+    code: 'import os\nprint(open("/etc/os-release").read().splitlines()[0])\nprint("/home :", os.listdir("/home"))\nprint("/root :", "inaccessible" if not os.access("/root", os.R_OK) else "lisible")\n',
   },
 ] as const;
