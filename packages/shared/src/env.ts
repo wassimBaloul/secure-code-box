@@ -20,7 +20,9 @@ function findRoot(from: string): string {
  */
 export interface Config {
   dbPath: string;
-  apiKey: string | undefined;
+  /** Account created on the first start when no user exists yet. */
+  adminUser: string;
+  adminPassword: string;
   engines: EngineName[];
   workDir: string;
   nsjailPath: string;
@@ -43,7 +45,8 @@ export function loadConfig(): Config {
       process.env.SCB_DB_PATH === ":memory:"
         ? ":memory:"
         : resolve(root, process.env.SCB_DB_PATH || "data/securecodebox.db"),
-    apiKey: process.env.SCB_API_KEY || undefined,
+    adminUser: process.env.SCB_ADMIN_USER || "admin",
+    adminPassword: process.env.SCB_ADMIN_PASSWORD || "password123",
     engines: (process.env.SCB_ENGINES || "mock")
       .split(",")
       .map((e) => e.trim())

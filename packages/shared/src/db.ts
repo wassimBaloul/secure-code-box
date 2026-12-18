@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -33,6 +33,18 @@ CREATE TABLE IF NOT EXISTS execution_results (
   cpu_ms         INTEGER,
   peak_memory_kb INTEGER,
   truncated      INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  username      TEXT PRIMARY KEY,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL CHECK (role IN ('admin','user')),
+  created_at    INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS security_events (
@@ -293,4 +305,45 @@ export class Store {
   close(): void {
     this.db.close();
   }
+
+  // ---- users and sessions ----
+
+  getUser(username: string): User | undefined {
+    const row = this.db
+      .prepare("SELECT username, password_hash AS passwordHash, role FROM users WHERE username = ?")
+      .get(username) as unknown as User | undefined;
+    return row;
+  }
+
+  countUsers(): number {
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
+  }
+
+  createUser(username: string, passwordHash: string, role: User["role"]): void {
+    this.db
+      .prepare("INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)")
+      .run(username, passwordHash, role, Date.now());
+  }
+
+  /** Executions made before accounts existed belonged to "local"; they now belong to this user. */
+  adoptLegacyExecutions(username: string): void {
+    this.db.prepare("UPDATE executions SET owner_id = ? WHERE owner_id = 'local'").run(username);
+  }
+
+  /** Random secret used to sign session cookies. Created once, kept in the database. */
+  sessionSecret(): string {
+    const existing = this.db.prepare("SELECT value FROM settings WHERE key = 'session_secret'").get() as
+      | { value: string }
+      | undefined;
+    if (existing) return existing.value;
+    const value = randomBytes(32).toString("base64url");
+    this.db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('session_secret', ?)").run(value);
+    return (this.db.prepare("SELECT value FROM settings WHERE key = 'session_secret'").get() as { value: string }).value;
+  }
+}
+
+export interface User {
+  username: string;
+  passwordHash: string;
+  role: "admin" | "user";
 }

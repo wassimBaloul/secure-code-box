@@ -3,6 +3,7 @@ import type { EngineResult, Execution, Profile, SecurityEvent } from "@securecod
 export type Summary = Omit<Execution, "sourceCode" | "ownerId">;
 export type Detail = Omit<Execution, "ownerId">;
 export interface Meta {
+  user: string;
   profiles: Profile[];
   engines: string[];
 }

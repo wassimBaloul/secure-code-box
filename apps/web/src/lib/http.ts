@@ -1,18 +1,30 @@
 import { Store, loadConfig } from "@securecodebox/shared";
-import { MIN_KEY_LENGTH, isAuthenticated, isSameOrigin } from "./auth";
+import { SESSION_COOKIE, hashPassword, isSameOrigin, readCookie, readSession } from "./auth";
 
-/** Single-user MVP: every execution belongs to the holder of the access key. */
-export const OWNER = "local";
 export const MAX_BODY_BYTES = 512 * 1024;
 
-let cached: { store: Store; apiKey: string | undefined; engines: string[] } | undefined;
+let cached: { store: Store; secret: string; engines: string[] } | undefined;
+let seeding: Promise<void> | undefined;
 
 export function context() {
   if (!cached) {
-    const { dbPath, apiKey, engines } = loadConfig();
-    cached = { store: new Store(dbPath), apiKey, engines };
+    const { dbPath, engines } = loadConfig();
+    const store = new Store(dbPath);
+    cached = { store, secret: store.sessionSecret(), engines };
   }
   return cached;
+}
+
+/** Creates the first account (admin by default) when the database has no user yet. */
+export function ensureAdmin(): Promise<void> {
+  seeding ??= (async () => {
+    const { store } = context();
+    if (store.countUsers() > 0) return;
+    const { adminUser, adminPassword } = loadConfig();
+    store.createUser(adminUser, await hashPassword(adminPassword), "admin");
+    store.adoptLegacyExecutions(adminUser);
+  })();
+  return seeding;
 }
 
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -21,18 +33,13 @@ export function json(body: unknown, status = 200, headers: Record<string, string
 
 export const error = (status: number, message: string) => json({ error: message }, status);
 
-export function configuredKey(): string | undefined {
-  const { apiKey } = context();
-  return apiKey && apiKey.length >= MIN_KEY_LENGTH ? apiKey : undefined;
-}
-
-/** Returns an error response, or undefined when the request may proceed. */
-export function guard(request: Request): Response | undefined {
-  const key = configuredKey();
-  if (!key) return error(503, "SCB_API_KEY is missing or too short. Run: npm run setup");
-  if (!isSameOrigin(request)) return error(403, "Cross-origin request refused");
-  if (!isAuthenticated(request, key)) return error(401, "Authentication required");
-  return undefined;
+/** Returns the signed-in user, or an error response when the request may not proceed. */
+export function authorize(request: Request): { user: string } | { response: Response } {
+  if (!isSameOrigin(request)) return { response: error(403, "Cross-origin request refused") };
+  const { store, secret } = context();
+  const user = readSession(secret, readCookie(request, SESSION_COOKIE));
+  if (!user || !store.getUser(user)) return { response: error(401, "Authentication required") };
+  return { user };
 }
 
 /** Reads a JSON body while never buffering more than MAX_BODY_BYTES. */
